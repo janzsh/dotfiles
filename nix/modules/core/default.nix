@@ -12,5 +12,6 @@
     ./ssh.nix
     ./tailscale.nix
     ./packages.nix
+    ./performance.nix
   ];
 }
