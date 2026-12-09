@@ -66,7 +66,10 @@ Pensado para que romper algo no obligue a abrir un archivo de miles de líneas:
   arranque. `lazy-lock.json` versionado. Catppuccin Frappé.
 
 Lenguajes: Go (gopls + goimports + delve), Python (basedpyright + ruff +
-debugpy), Lua (lua_ls + stylua + lazydev), TOML (taplo), JSON, SQL (sqlfluff).
+debugpy), TypeScript/JavaScript (vtsls + eslint + prettierd + js-debug, tests
+con vitest/jest; NestJS incluido), Rust (rustaceanvim + rust-analyzer/clippy +
+rustfmt + codelldb, crates.nvim), Lua (lua_ls + stylua + lazydev), TOML
+(taplo), JSON, SQL/Postgres (postgres-language-server + sqlfluff).
 Cada lenguaje añade también su depurador (nvim-dap) y su adaptador de tests
 (neotest). Los atajos aparecen en which-key al pulsar `<leader>`.
 
