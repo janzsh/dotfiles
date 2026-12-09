@@ -26,6 +26,7 @@
       gs = "git status -sb";
       gd = "git diff";
       gl = "git log --oneline --graph --decorate -20";
+      kssh = "kitten ssh";
       rebuild = "sudo nixos-rebuild switch --flake ~/dotfiles#onirical";
     };
 
