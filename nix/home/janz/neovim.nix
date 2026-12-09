@@ -32,6 +32,9 @@
       # typescript/javascript (lua/plugins/lang/typescript.lua; eslint LSP viene
       # en vscode-langservers-extracted, js-debug en vscode-js-debug)
       vtsls prettierd vscode-js-debug
+      # rust (lua/plugins/lang/rust.lua): rust-analyzer/rustfmt/clippy vienen del
+      # toolchain (nix/modules/dev/rust.nix); aquí solo codelldb para depurar
+      vscode-extensions.vadimcn.vscode-lldb.adapter
     ];
   };
 
