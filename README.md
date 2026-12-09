@@ -37,8 +37,9 @@ alarmas, cuenta atrás y cronómetro con sonidos propios.
   hover. Son dos ventanas layer-shell separadas para evitar el bucle
   enter/leave que provoca cambiar la máscara de entrada con el cursor encima.
 - **Widget de consumo de IA.** `ai-usage.py` suma los tokens de Claude Code
-  leyendo `~/.claude/projects/**/*.jsonl` (deduplicando por id de mensaje) y la
-  actividad de Antigravity desde su sqlite.
+  leyendo `~/.claude/projects/**/*.jsonl` (deduplicando por id de mensaje), los
+  de Antigravity desde `~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl`
+  y los de Codex desde `~/.codex/sessions/**/*.jsonl`.
 - **Greeter propio.** El login (`greetd`) es un `shell.qml` que reutiliza el
   mismo `Theme.qml` y `LoadingRing.qml` que el escritorio. Las sesiones
   disponibles se extraen de los `.desktop` del sistema en tiempo de build.

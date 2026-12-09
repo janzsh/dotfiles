@@ -3,13 +3,12 @@
 
 Claude Code: suma el campo `usage` de cada mensaje del asistente en
 ~/.claude/projects/**/*.jsonl (deduplicado por id de mensaje).
-Antigravity (agy): ~/.gemini/antigravity-cli/conversations/*.db (sqlite). Esas
-bases no guardan contadores de tokens legibles; se reporta actividad
-(conversaciones y pasos, agrupados por última modificación de la conversación).
+Antigravity (agy): suma los contadores por turno (`PLANNER_RESPONSE`) en
+~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl.
 Codex: diferencias entre contadores acumulados en ~/.codex/sessions/**/*.jsonl
 y ~/.codex/archived_sessions/**/*.jsonl; se muestra el último límite registrado.
 """
-import glob, json, os, sqlite3, sys
+import glob, json, os, sys
 from collections import defaultdict
 from datetime import datetime, timedelta
 
@@ -23,6 +22,10 @@ def day_key(dt):
     return dt.strftime("%Y-%m-%d")
 
 
+def parse_ts(ts):
+    return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
+
+
 def empty():
     return {"in": 0, "out": 0, "cr": 0, "cw": 0, "msgs": 0}
 
@@ -33,6 +36,10 @@ def add(acc, u):
     acc["cr"] += u.get("cache_read_input_tokens", 0) or 0
     acc["cw"] += u.get("cache_creation_input_tokens", 0) or 0
     acc["msgs"] += 1
+
+
+def build_series(days):
+    return [dict(day=day_key(since + timedelta(days=i)), **days.get(day_key(since + timedelta(days=i)), empty())) for i in range(DAYS)]
 
 
 def claude():
@@ -61,7 +68,7 @@ def claude():
                     if key in seen:
                         continue
                     seen.add(key)
-                    dt = datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
+                    dt = parse_ts(ts)
                     if dt < since:
                         continue
                     add(days[day_key(dt)], u)
@@ -69,12 +76,8 @@ def claude():
                         add(window, u)
         except OSError:
             continue
-    series = []
-    for i in range(DAYS):
-        k = day_key(since + timedelta(days=i))
-        series.append(dict(day=k, **days.get(k, empty())))
     return {
-        "days": series,
+        "days": build_series(days),
         "window5h": window,
     }
 
@@ -98,7 +101,7 @@ def codex():
                         p = o.get("payload") or {}
                         if p.get("type") != "token_count":
                             continue
-                        dt = datetime.fromisoformat(o["timestamp"].replace("Z", "+00:00")).astimezone().replace(tzinfo=None)
+                        dt = parse_ts(o["timestamp"])
                         rate = p.get("rate_limits")
                         if rate and (limits_ts is None or dt > limits_ts):
                             limits, limits_ts = rate, dt
@@ -122,37 +125,53 @@ def codex():
         except OSError:
             continue
     return {
-        "days": [dict(day=day_key(since + timedelta(days=i)), **days.get(day_key(since + timedelta(days=i)), empty())) for i in range(DAYS)],
+        "days": build_series(days),
         "limits": limits,
         "limitsUpdated": limits_ts.isoformat(timespec="seconds") if limits_ts else None,
     }
 
 
 def agy():
-    days = defaultdict(lambda: {"convs": 0, "steps": 0, "tokens": 0})
-    total_tokens = 0
-    convs = 0
-    base = HOME + "/.gemini/antigravity-cli/conversations/*.db"
-    for f in glob.glob(base):
+    days = defaultdict(empty)
+    window = empty()
+    t5 = now - timedelta(hours=5)
+    for f in glob.glob(HOME + "/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl"):
+        seen_steps = set()
         try:
-            mt = datetime.fromtimestamp(os.path.getmtime(f))
-            c = sqlite3.connect("file:%s?mode=ro" % f, uri=True)
-            steps = c.execute("select count(*) from steps").fetchone()[0]
-            gen = c.execute("select count(*) from gen_metadata").fetchone()[0]
-            c.close()
-        except (sqlite3.Error, OSError):
+            if datetime.fromtimestamp(os.path.getmtime(f)) < since:
+                continue
+            with open(f, errors="replace") as fh:
+                for line in fh:
+                    if '"PLANNER_RESPONSE"' not in line:
+                        continue
+                    try:
+                        o = json.loads(line)
+                    except ValueError:
+                        continue
+                    ts = o.get("created_at")
+                    if o.get("type") != "PLANNER_RESPONSE" or not ts:
+                        continue
+                    si = o.get("step_index")
+                    if si is not None:
+                        if si in seen_steps:
+                            continue
+                        seen_steps.add(si)
+                    try:
+                        dt = parse_ts(ts)
+                    except (ValueError, TypeError):
+                        continue
+                    if dt < since:
+                        continue
+                    u = {
+                        "input_tokens": o.get("input_tokens", 0) or 0,
+                        "output_tokens": o.get("output_tokens", 0) or 0,
+                        "cache_read_input_tokens": o.get("cache_read_tokens", 0) or 0,
+                    }
+                    add(days[day_key(dt)], u)
+                    if dt >= t5:
+                        add(window, u)
+        except OSError:
             continue
-        convs += 1
-        if mt >= since:
-            d = days[day_key(mt)]
-            d["convs"] += 1
-            d["steps"] += steps
-        # gen_metadata: formato protobuf sin documentar; con 0 filas no hay nada que leer.
-        _ = gen
-    series = []
-    for i in range(DAYS):
-        k = day_key(since + timedelta(days=i))
-        series.append(dict(day=k, **days.get(k, {"convs": 0, "steps": 0, "tokens": 0})))
     # Sesión: el último log manda. "not logged in" al arrancar es transitorio;
     # cuenta "authenticated successfully" posterior (auth vía keyring).
     logged = False
@@ -161,7 +180,7 @@ def agy():
         logged = txt.rfind("authenticated successfully") > txt.rfind("not logged in")
     except (IndexError, OSError):
         pass
-    return {"days": series, "conversations": convs, "tokensAvailable": total_tokens > 0, "loggedIn": logged}
+    return {"days": build_series(days), "window5h": window, "loggedIn": logged}
 
 
 json.dump({"updated": now.isoformat(timespec="seconds"), "claude": claude(), "agy": agy(), "codex": codex()}, sys.stdout)

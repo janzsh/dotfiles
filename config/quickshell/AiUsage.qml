@@ -1,6 +1,6 @@
 // Panel centrado de consumo de Claude Code, Codex y Antigravity.
 // ai-usage.py lee sus registros locales y actualiza los datos cada minuto y al abrir.
-// La gráfica muestra la semana actual o la anterior; Antigravity estima 100K tokens por paso.
+// La gráfica muestra la semana actual o la anterior en tokens reales por día.
 // Se abre desde la barra o por IPC: qs ipc call ai toggle | open | close
 // Teclas: R actualiza los datos, ←/→ cambian de semana y Esc cierra el panel.
 import Quickshell
@@ -19,6 +19,7 @@ Scope {
     readonly property var ag: data.agy
     readonly property var todayClaude: cl ? cl.days[cl.days.length - 1] : null
     readonly property var todayCodex: cx ? cx.days[cx.days.length - 1] : null
+    readonly property var todayAgy: ag ? ag.days[ag.days.length - 1] : null
     readonly property var primary: cx && cx.limits ? cx.limits.primary : null
     readonly property var secondary: cx && cx.limits ? cx.limits.secondary : null
     function total(o) { return o ? o.in + o.out + o.cr + o.cw : 0 }
@@ -39,14 +40,14 @@ Scope {
     // El colector incluye hoy y los 13 días anteriores: alcanza para la semana
     // anterior completa. Los días futuros quedan en cero para mantener el eje
     // de lunes a domingo.
-    function weekValues(days, field, offset) {
+    function weekValues(days, offset) {
         const result = [0, 0, 0, 0, 0, 0, 0]
         if (!days || !days.length) return result
         const today = new Date(days[days.length - 1].day + "T12:00:00")
         const start = days.length - 1 - (today.getDay() + 6) % 7 - 7 * offset
         for (let i = 0; i < 7; i++) {
             const entry = start + i >= 0 && start + i < days.length ? days[start + i] : null
-            if (entry) result[i] = field === "steps" ? entry.steps * 100000 : total(entry)
+            if (entry) result[i] = total(entry)
         }
         return result
     }
@@ -59,9 +60,9 @@ Scope {
         return monday.toLocaleDateString(Qt.locale(), "dd/MM") + " – " + sunday.toLocaleDateString(Qt.locale(), "dd/MM")
     }
     readonly property var series: [
-        { name: "Claude Code", color: Theme.peach, values: weekValues(cl && cl.days, "tokens", weekOffset) },
-        { name: "Codex", color: Theme.green, values: weekValues(cx && cx.days, "tokens", weekOffset) },
-        { name: "Antigravity", color: Theme.sky, values: weekValues(ag && ag.days, "steps", weekOffset) }
+        { name: "Claude Code", color: Theme.peach, values: weekValues(cl && cl.days, weekOffset) },
+        { name: "Codex", color: Theme.green, values: weekValues(cx && cx.days, weekOffset) },
+        { name: "Antigravity", color: Theme.sky, values: weekValues(ag && ag.days, weekOffset) }
     ]
     readonly property var labels: ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
     readonly property int todayIndex: data.updated && weekOffset === 0 ? (new Date(data.updated).getDay() + 6) % 7 : -1
@@ -186,11 +187,11 @@ Scope {
                             Stat { title: root.limitTitle(root.secondary, "Ventana secundaria"); value: root.limitValue(root.secondary); detail: root.limitReset(root.secondary); accent: Theme.green }
                         }
                         ProviderRow {
-                            name: "Antigravity"; description: "Actividad · tokens no disponibles"; accent: Theme.sky
-                            Stat { title: "Conversaciones"; value: root.ag ? String(root.ag.conversations) : "—"; detail: "guardadas en agy"; accent: Theme.sky }
-                            Stat { title: "Pasos · 14 días"; value: root.ag ? root.fmt(root.ag.days.reduce((a, d) => a + d.steps, 0)) : "—"; detail: "acciones del agente"; accent: Theme.sky }
-                            Stat { title: "Sesión"; value: root.ag ? (root.ag.loggedIn ? "Activa" : "Sin login") : "—"; detail: "según el último log"; accent: Theme.sky }
-                            Stat { title: "Tokens"; value: root.ag && root.ag.tokensAvailable ? "Disponibles" : "Sin datos"; detail: "no registrados por agy"; accent: Theme.sky }
+                            name: "Antigravity"; description: root.ag ? "Tokens · incluye caché · " + (root.ag.loggedIn ? "sesión activa" : "sin login") : "Tokens · incluye caché"; accent: Theme.sky
+                            Stat { title: "Hoy"; value: root.todayAgy ? root.fmt(root.total(root.todayAgy)) : "—"; detail: root.todayAgy ? root.todayAgy.msgs + " respuestas" : ""; accent: Theme.sky }
+                            Stat { title: "Últimas 5 h"; value: root.ag ? root.fmt(root.total(root.ag.window5h)) : "—"; detail: "tokens procesados"; accent: Theme.sky }
+                            Stat { title: "Salida hoy"; value: root.todayAgy ? root.fmt(root.todayAgy.out) : "—"; detail: "tokens generados"; accent: Theme.sky }
+                            Stat { title: "Caché leída"; value: root.todayAgy ? root.fmt(root.todayAgy.cr) : "—"; detail: "tokens hoy"; accent: Theme.sky }
                         }
                         Rectangle {
                             Layout.fillWidth: true; implicitHeight: 275
@@ -217,7 +218,7 @@ Scope {
                                         }
                                     }
                                 }
-                                Label { text: "Escala común en tokens · Antigravity estimado: 100K tokens por paso · máximo " + root.fmt(root.chartMax); color: Theme.overlay1; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                                Label { text: "Escala común en tokens · máximo " + root.fmt(root.chartMax); color: Theme.overlay1; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                                 Item {
                                     id: chart
                                     property string hoverText: ""
@@ -257,7 +258,7 @@ Scope {
                                                                         const p = parent.mapToItem(chart, parent.width / 2, parent.height - Math.max(3, parent.height * parent.v / parent.maxV))
                                                                         chart.hoverX = p.x
                                                                         chart.hoverY = p.y
-                                                                        chart.hoverText = modelData.name + ": " + root.fmt(parent.v) + (modelData.name === "Antigravity" ? " tokens estimados" : " tokens")
+                                                                        chart.hoverText = modelData.name + ": " + root.fmt(parent.v) + " tokens"
                                                                     } else chart.hoverText = ""
                                                                 }
                                                             }
@@ -294,7 +295,8 @@ Scope {
                         }
                         Label {
                             Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.overlay1
-                            text: (root.cx && root.cx.limitsUpdated ? "Límites de Codex registrados: " + root.cx.limitsUpdated.replace("T", " ") + ". " : "") + "Antigravity agrupa los pasos por la última modificación de cada conversación."
+                            visible: text !== ""
+                            text: root.cx && root.cx.limitsUpdated ? "Límites de Codex registrados: " + root.cx.limitsUpdated.replace("T", " ") : ""
                         }
                     }
                 }
