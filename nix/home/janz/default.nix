@@ -10,6 +10,7 @@
     ./antigravity-cli.nix
     ./opencode.nix
     ./codex.nix
+    ./grok.nix
     ./ollama.nix
     ./obsidian.nix
     ./libreoffice.nix
