@@ -27,8 +27,8 @@
       taplo
       # json (jsonls)
       vscode-langservers-extracted
-      # sql (formateo)
-      sqlfluff
+      # sql (lua/plugins/lang/sql.lua): LSP de Postgres + formateo
+      postgres-language-server sqlfluff
     ];
   };
 
