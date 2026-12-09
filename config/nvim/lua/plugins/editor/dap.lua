@@ -1,5 +1,7 @@
 -- Depurador. La UI se abre y cierra sola con la sesión. Los adaptadores de cada
--- lenguaje viven en lua/plugins/lang/ (delve para Go, debugpy para Python).
+-- lenguaje viven en lua/plugins/lang/: unos con su plugin propio (nvim-dap-go,
+-- nvim-dap-python) y otros por `opts.adapters` / `opts.configurations`
+-- (filetype = lista), que se registran aquí (js-debug para TypeScript).
 return {
   "mfussenegger/nvim-dap",
   dependencies = {
@@ -16,8 +18,16 @@ return {
     { "<leader>dt", function() require("dap").terminate() end, desc = "Terminar" },
     { "<leader>du", function() require("dapui").toggle() end, desc = "Alternar UI" },
   },
-  config = function()
+  opts = { adapters = {}, configurations = {} },
+  config = function(_, opts)
     local dap, dapui = require("dap"), require("dapui")
+    for name, adapter in pairs(opts.adapters) do
+      dap.adapters[name] = adapter
+    end
+    for ft, configs in pairs(opts.configurations) do
+      dap.configurations[ft] = configs
+    end
+
     dap.listeners.before.attach.dapui_config = dapui.open
     dap.listeners.before.launch.dapui_config = dapui.open
     dap.listeners.before.event_terminated.dapui_config = dapui.close

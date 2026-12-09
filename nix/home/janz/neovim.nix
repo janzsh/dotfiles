@@ -29,6 +29,9 @@
       vscode-langservers-extracted
       # sql (lua/plugins/lang/sql.lua): LSP de Postgres + formateo
       postgres-language-server sqlfluff
+      # typescript/javascript (lua/plugins/lang/typescript.lua; eslint LSP viene
+      # en vscode-langservers-extracted, js-debug en vscode-js-debug)
+      vtsls prettierd vscode-js-debug
     ];
   };
 
