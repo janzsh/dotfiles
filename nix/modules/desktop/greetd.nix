@@ -1,8 +1,8 @@
 { config, lib, pkgs, ... }:
 
 let
-  # Sesiones disponibles: las mismas .desktop que veía GDM (Hyprland, sway,
-  # GNOME). Se vuelcan a un JSON que lee el greeter; hyprland.desktop se omite
+  # Sesiones disponibles: las mismas .desktop que veía GDM (Hyprland, sway...).
+  # Se vuelcan a un JSON que lee el greeter; hyprland.desktop se omite
   # porque la variante uwsm es la que se usa.
   sessionsDir = "${config.services.displayManager.sessionData.desktops}/share/wayland-sessions";
   userName = "janz";
@@ -42,7 +42,7 @@ let
 in
 {
   # Sustituye a GDM: greetd lanza el greeter (Quickshell dentro de cage) y,
-  # tras autenticar, la sesión elegida. GNOME sigue instalado como sesión.
+  # tras autenticar, la sesión elegida.
   services.greetd = {
     enable = true;
     settings.default_session = {

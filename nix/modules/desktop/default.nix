@@ -3,7 +3,8 @@
 {
   imports = [
     ./greetd.nix
-    ./gnome.nix
+    ./keyring.nix
+    ./services.nix
     ./sway.nix
     ./hyprland.nix
     ./flatpak.nix
