@@ -63,6 +63,8 @@ in
       # java (lua/plugins/lang/java.lua): jdtls trae su propio JDK; el de los
       # proyectos es GraalVM (nix/modules/dev/java.nix). Jars en javaTools.
       jdt-language-server
+      # kotlin (lua/plugins/lang/kotlin.lua): LSP básico + formato
+      kotlin-language-server ktlint
     ];
     extraWrapperArgs = [ "--set" "NVIM_JAVA_TOOLS" "${javaTools}" ];
   };
