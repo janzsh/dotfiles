@@ -1,5 +1,30 @@
 { config, pkgs, ... }:
 
+let
+  # Spring Boot Language Server: no está en nixpkgs; se toma el .vsix estable de
+  # Open VSX (trae el jar del servidor y las extensiones para jdtls).
+  springBootTools = pkgs.stdenvNoCC.mkDerivation rec {
+    pname = "vscode-spring-boot";
+    version = "2.4.1";
+    src = pkgs.fetchurl {
+      url = "https://open-vsx.org/api/VMware/vscode-spring-boot/${version}/file/VMware.vscode-spring-boot-${version}.vsix";
+      hash = "sha256-aXHyu8UTqUTn+QfkjsaPZISNaJYw1WFr9U7wgDNJ9u0=";
+    };
+    nativeBuildInputs = [ pkgs.unzip ];
+    unpackPhase = "unzip -q $src 'extension/language-server/*' 'extension/jars/*'";
+    installPhase = "cp -r extension $out";
+  };
+
+  # Jars que lua/plugins/lang/java.lua carga desde $NVIM_JAVA_TOOLS: lombok
+  # (agente de jdtls), java-debug y java-test (bundles de jdtls) y Spring Boot.
+  vsx = ext: "${ext}/share/vscode/extensions/${ext.vscodeExtUniqueId}/server";
+  javaTools = pkgs.linkFarm "nvim-java-tools" [
+    { name = "lombok.jar"; path = "${pkgs.lombok}/share/java/lombok.jar"; }
+    { name = "java-debug"; path = vsx pkgs.vscode-extensions.vscjava.vscode-java-debug; }
+    { name = "java-test"; path = vsx pkgs.vscode-extensions.vscjava.vscode-java-test; }
+    { name = "spring-boot"; path = springBootTools; }
+  ];
+in
 {
   programs.neovim = {
     enable = true;
@@ -35,7 +60,11 @@
       # rust (lua/plugins/lang/rust.lua): rust-analyzer/rustfmt/clippy vienen del
       # toolchain (nix/modules/dev/rust.nix); aquí solo codelldb para depurar
       vscode-extensions.vadimcn.vscode-lldb.adapter
+      # java (lua/plugins/lang/java.lua): jdtls trae su propio JDK; el de los
+      # proyectos es GraalVM (nix/modules/dev/java.nix). Jars en javaTools.
+      jdt-language-server
     ];
+    extraWrapperArgs = [ "--set" "NVIM_JAVA_TOOLS" "${javaTools}" ];
   };
 
   # Enlace directo al repo (como sway/quickshell): editar la config Lua no
