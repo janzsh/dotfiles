@@ -14,11 +14,6 @@
       inputs.nixpkgs.follows = "nixpkgs";
     };
 
-    zig-overlay = {
-      url = "github:mitchellh/zig-overlay";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
-
     zen-browser = {
       url = "github:0xc000022070/zen-browser-flake";
       inputs = {
@@ -28,7 +23,7 @@
     };
   };
 
-  outputs = { self, nixpkgs, home-manager, rust-overlay, zig-overlay, zen-browser, ... } @ inputs:
+  outputs = { self, nixpkgs, home-manager, rust-overlay, zen-browser, ... } @ inputs:
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs {

@@ -93,8 +93,8 @@ debe ser reproducible: paquetes, servicios y los enlaces mismos. La única
 excepción es el greeter, que se copia a la tienda porque corre antes de que
 exista sesión de usuario.
 
-`pkgs` se construye una sola vez en `flake.nix` (con `allowUnfree` y los
-overlays de Rust y Zig) y se comparte con home-manager (`useGlobalPkgs`).
+`pkgs` se construye una sola vez en `flake.nix` (con `allowUnfree` y el
+overlay de Rust) y se comparte con home-manager (`useGlobalPkgs`).
 
 ## Usarlo
 
