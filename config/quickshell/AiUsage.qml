@@ -1,4 +1,4 @@
-// Panel centrado de consumo de Claude Code, Codex y Antigravity.
+// Panel centrado de consumo de Claude Code y Antigravity.
 // ai-usage.py lee sus registros locales y actualiza los datos cada minuto y al abrir.
 // La gráfica muestra la semana actual o la anterior en tokens reales por día.
 // Se abre desde la barra o por IPC: qs ipc call ai toggle | open | close
@@ -13,29 +13,16 @@ Scope {
     id: root
     property bool shown: false
     property int weekOffset: 0      // 0 = semana actual, 1 = semana anterior
-    property var data: ({ claude: null, codex: null, agy: null })
+    property var data: ({ claude: null, agy: null })
     readonly property var cl: data.claude
-    readonly property var cx: data.codex
     readonly property var ag: data.agy
     readonly property var todayClaude: cl ? cl.days[cl.days.length - 1] : null
-    readonly property var todayCodex: cx ? cx.days[cx.days.length - 1] : null
     readonly property var todayAgy: ag ? ag.days[ag.days.length - 1] : null
-    readonly property var primary: cx && cx.limits ? cx.limits.primary : null
-    readonly property var secondary: cx && cx.limits ? cx.limits.secondary : null
     function total(o) { return o ? o.in + o.out + o.cr + o.cw : 0 }
     function fmt(n) {
         return n >= 1e9 ? (n / 1e9).toFixed(2) + "B"
              : n >= 1e6 ? (n / 1e6).toFixed(1) + "M"
              : n >= 1e3 ? (n / 1e3).toFixed(0) + "K" : String(Math.round(n))
-    }
-    function limitValue(limit) { return limit && limit.used_percent != null ? Math.round(limit.used_percent) + "% usado" : "Sin datos" }
-    function limitTitle(limit, fallback) {
-        if (!limit || !limit.window_minutes) return fallback
-        let m = limit.window_minutes
-        return m % 1440 === 0 ? (m / 1440) + " días" : m % 60 === 0 ? (m / 60) + " h" : m + " min"
-    }
-    function limitReset(limit) {
-        return limit && limit.resets_at ? "reinicia " + new Date(limit.resets_at * 1000).toLocaleString(Qt.locale(), "dd/MM HH:mm") : "sin reinicio registrado"
     }
     // El colector incluye hoy y los 13 días anteriores: alcanza para la semana
     // anterior completa. Los días futuros quedan en cero para mantener el eje
@@ -61,7 +48,6 @@ Scope {
     }
     readonly property var series: [
         { name: "Claude Code", color: Theme.peach, values: weekValues(cl && cl.days, weekOffset) },
-        { name: "Codex", color: Theme.green, values: weekValues(cx && cx.days, weekOffset) },
         { name: "Antigravity", color: Theme.sky, values: weekValues(ag && ag.days, weekOffset) }
     ]
     readonly property var labels: ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
@@ -180,13 +166,6 @@ Scope {
                             Stat { title: "Caché leída"; value: root.todayClaude ? root.fmt(root.todayClaude.cr) : "—"; detail: "tokens hoy"; accent: Theme.peach }
                         }
                         ProviderRow {
-                            name: "Codex"; description: "Tokens · incluye caché"; accent: Theme.green
-                            Stat { title: "Hoy"; value: root.todayCodex ? root.fmt(root.total(root.todayCodex)) : "—"; detail: "tokens procesados"; accent: Theme.green }
-                            Stat { title: "Salida hoy"; value: root.todayCodex ? root.fmt(root.todayCodex.out) : "—"; detail: "tokens generados"; accent: Theme.green }
-                            Stat { title: root.limitTitle(root.primary, "Ventana principal"); value: root.limitValue(root.primary); detail: root.limitReset(root.primary); accent: Theme.green }
-                            Stat { title: root.limitTitle(root.secondary, "Ventana secundaria"); value: root.limitValue(root.secondary); detail: root.limitReset(root.secondary); accent: Theme.green }
-                        }
-                        ProviderRow {
                             name: "Antigravity"; description: root.ag ? "Tokens · incluye caché · " + (root.ag.loggedIn ? "sesión activa" : "sin login") : "Tokens · incluye caché"; accent: Theme.sky
                             Stat { title: "Hoy"; value: root.todayAgy ? root.fmt(root.total(root.todayAgy)) : "—"; detail: root.todayAgy ? root.todayAgy.msgs + " respuestas" : ""; accent: Theme.sky }
                             Stat { title: "Últimas 5 h"; value: root.ag ? root.fmt(root.total(root.ag.window5h)) : "—"; detail: "tokens procesados"; accent: Theme.sky }
@@ -245,7 +224,7 @@ Scope {
                                                             readonly property int dayIndex: parent.parent.index
                                                             readonly property real v: modelData.values[dayIndex] || 0
                                                             readonly property real maxV: root.chartMax
-                                                            width: (parent.width - 4) / 3; height: parent.height
+                                                            width: (parent.width - 2) / 2; height: parent.height
                                                             Rectangle { anchors.fill: parent; radius: 3; color: Theme.surface0; opacity: 0.45 }
                                                             Rectangle {
                                                                 anchors.bottom: parent.bottom; width: parent.width
@@ -292,11 +271,6 @@ Scope {
                                     }
                                 }
                             }
-                        }
-                        Label {
-                            Layout.fillWidth: true; wrapMode: Text.WordWrap; color: Theme.overlay1
-                            visible: text !== ""
-                            text: root.cx && root.cx.limitsUpdated ? "Límites de Codex registrados: " + root.cx.limitsUpdated.replace("T", " ") : ""
                         }
                     }
                 }

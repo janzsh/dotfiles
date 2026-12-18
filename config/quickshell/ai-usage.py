@@ -5,8 +5,6 @@ Claude Code: suma el campo `usage` de cada mensaje del asistente en
 ~/.claude/projects/**/*.jsonl (deduplicado por id de mensaje).
 Antigravity (agy): suma los contadores por turno (`PLANNER_RESPONSE`) en
 ~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl.
-Codex: diferencias entre contadores acumulados en ~/.codex/sessions/**/*.jsonl
-y ~/.codex/archived_sessions/**/*.jsonl; se muestra el último límite registrado.
 """
 import glob, json, os, sys
 from collections import defaultdict
@@ -82,55 +80,6 @@ def claude():
     }
 
 
-def codex():
-    days = defaultdict(empty)
-    limits, limits_ts = None, None
-    files = glob.glob(HOME + "/.codex/sessions/**/*.jsonl", recursive=True)
-    files += glob.glob(HOME + "/.codex/archived_sessions/**/*.jsonl", recursive=True)
-    for f in files:
-        previous = {"input_tokens": 0, "cached_input_tokens": 0, "output_tokens": 0}
-        try:
-            if datetime.fromtimestamp(os.path.getmtime(f)) < since:
-                continue
-            with open(f, errors="replace") as fh:
-                for line in fh:
-                    if '"token_count"' not in line:
-                        continue
-                    try:
-                        o = json.loads(line)
-                        p = o.get("payload") or {}
-                        if p.get("type") != "token_count":
-                            continue
-                        dt = parse_ts(o["timestamp"])
-                        rate = p.get("rate_limits")
-                        if rate and (limits_ts is None or dt > limits_ts):
-                            limits, limits_ts = rate, dt
-                        usage = (p.get("info") or {}).get("total_token_usage")
-                        if not usage:
-                            continue
-                        current = {k: max(0, int(usage.get(k, 0) or 0)) for k in previous}
-                        # Un contador reiniciado inicia una nueva secuencia.
-                        if any(current[k] < previous[k] for k in current):
-                            previous = {k: 0 for k in previous}
-                        delta = {k: current[k] - previous[k] for k in current}
-                        previous = current
-                        if dt < since or not any(delta.values()):
-                            continue
-                        u = {"input_tokens": max(0, delta["input_tokens"] - delta["cached_input_tokens"]),
-                             "cache_read_input_tokens": delta["cached_input_tokens"],
-                             "output_tokens": delta["output_tokens"]}
-                        add(days[day_key(dt)], u)
-                    except (ValueError, TypeError, KeyError, OverflowError):
-                        continue
-        except OSError:
-            continue
-    return {
-        "days": build_series(days),
-        "limits": limits,
-        "limitsUpdated": limits_ts.isoformat(timespec="seconds") if limits_ts else None,
-    }
-
-
 def agy():
     days = defaultdict(empty)
     window = empty()
@@ -183,4 +132,4 @@ def agy():
     return {"days": build_series(days), "window5h": window, "loggedIn": logged}
 
 
-json.dump({"updated": now.isoformat(timespec="seconds"), "claude": claude(), "agy": agy(), "codex": codex()}, sys.stdout)
+json.dump({"updated": now.isoformat(timespec="seconds"), "claude": claude(), "agy": agy()}, sys.stdout)
