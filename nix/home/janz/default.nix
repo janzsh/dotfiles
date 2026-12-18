@@ -8,12 +8,7 @@
     ./git.nix
     ./vscodium.nix
     ./antigravity-cli.nix
-    ./opencode.nix
-    ./codex.nix
-    ./grok.nix
-    ./ollama.nix
     ./obsidian.nix
-    ./libreoffice.nix
     ./sway.nix
     ./hyprland.nix
     ./quickshell.nix
