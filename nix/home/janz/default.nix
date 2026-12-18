@@ -7,6 +7,7 @@
     ../../modules/browser
     ./git.nix
     ./vscodium.nix
+    ./zed.nix
     ./antigravity-cli.nix
     ./obsidian.nix
     ./sway.nix
