@@ -1,4 +1,7 @@
-# dotfiles
+# nixos-dotfiles
+
+> **Sin mantenimiento.** Este repo queda como archivo de mi etapa en NixOS.
+> Mi config actual (Arch Linux) está en [janzsh/dotfiles](https://github.com/janzsh/dotfiles).
 
 Mi máquina entera como código: NixOS con flakes, home-manager, dos compositores
 Wayland intercambiables y un shell de escritorio escrito a mano en QML.
@@ -99,7 +102,7 @@ overlay de Rust) y se comparte con home-manager (`useGlobalPkgs`).
 ## Usarlo
 
 ```sh
-git clone git@github.com:janzsh/dotfiles.git ~/dotfiles
+git clone git@github.com:janzsh/nixos-dotfiles.git ~/dotfiles
 cd ~/dotfiles
 sudo nixos-rebuild switch --flake .#onirical
 ```
